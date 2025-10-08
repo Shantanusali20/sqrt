@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pac-Man Improved</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<style>
+  body { margin:0; background:#000; display:flex; justify-content:center; align-items:center; height:100vh; }
+  canvas { background:#000; display:block; }
+  #score { position:absolute; top:10px; left:10px; color:#fff; font-family:sans-serif; font-size:20px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="score">Score: 0</div>
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scale = 24;
+const cols = 19;
+const rows = 21;
+canvas.width = cols * scale;
+canvas.height = rows * scale;
+
+let score = 0;
+let powerActive = false;
+let powerTimer = 0;
+
+// Map: 0=empty,1=wall,2=pellet,3=power pellet
+let map = [
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[1,2,2,2,1,2,2,2,2,3,2,2,2,1,2,2,2,2,1],
+[1,2,1,2,1,2,1,1,1,1,1,1,2,1,2,1,2,2,1],
+[1,2,1,2,2,2,2,2,1,1,2,2,2,2,2,1,2,2,1],
+[1,2,1,1,1,1,2,2,2,2,2,2,2,1,1,1,2,2,1],
+[1,2,2,2,2,1,2,1,1,0,1,1,2,1,2,2,2,2,1],
+[1,2,1,1,2,1,2,1,1,0,1,1,2,1,2,1,1,2,1],
+[1,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,1],
+[1,1,2,1,1,1,2,1,1,1,1,1,2,1,1,1,2,1,1],
+[0,2,2,2,2,2,2,1,0,0,0,1,2,2,2,2,2,2,0],
+[1,1,2,1,1,1,2,1,1,1,1,1,2,1,1,1,2,1,1],
+[1,2,2,1,2,2,2,2,2,2,2,2,2,2,2,1,2,2,1],
+[1,2,1,1,2,1,2,1,1,0,1,1,2,1,2,1,1,2,1],
+[1,2,2,2,2,1,2,1,1,0,1,1,2,1,2,2,2,2,1],
+[1,2,1,1,1,1,2,2,2,2,2,2,2,1,1,1,2,2,1],
+[1,2,1,2,2,2,2,2,1,1,2,2,2,2,2,1,2,2,1],
+[1,2,1,2,1,2,1,1,1,1,1,1,2,1,2,1,2,2,1],
+[1,2,2,2,1,2,2,2,2,3,2,2,2,1,2,2,2,2,1],
+[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+];
+
+// Pac-Man
+let pac = {x:1, y:1};
+
+// Ghosts
+let ghosts = [
+  {x:9, y:10, color:'red', dir:0, speed:0.02, moveCounter:0},
+  {x:8, y:10, color:'pink', dir:0, speed:0.02, moveCounter:0},
+];
+
+// arrow key handling
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowUp') pac.dir=0;
+  if(e.key==='ArrowRight') pac.dir=1;
+  if(e.key==='ArrowDown') pac.dir=2;
+  if(e.key==='ArrowLeft') pac.dir=3;
+});
+
+function canMove(x,y){
+  if(x<0||x>=cols||y<0||y>=rows) return false;
+  return map[y][x]!=1;
+}
+
+function movePac(){
+  let nx=pac.x, ny=pac.y;
+  if(pac.dir===0) ny--;
+  if(pac.dir===1) nx++;
+  if(pac.dir===2) ny++;
+  if(pac.dir===3) nx--;
+  if(canMove(nx,ny)) pac.x=nx; pac.y=ny;
+
+  // eat pellet or power pellet
+  if(map[pac.y][pac.x]===2){ map[pac.y][pac.x]=0; score++; document.getElementById('score').textContent=score; }
+  if(map[pac.y][pac.x]===3){ map[pac.y][pac.x]=0; score+=10; powerActive=true; powerTimer=600; document.getElementById('score').textContent=score; }
+}
+
+function moveGhosts(){
+  ghosts.forEach(g=>{
+    g.moveCounter += g.speed;
+    if(g.moveCounter<1) return;
+    g.moveCounter=0;
+
+    let dirs = [0,1,2,3].filter(d=>{
+      let nx=g.x, ny=g.y;
+      if(d===0) ny--; if(d===1) nx++; if(d===2) ny++; if(d===3) nx--;
+      return canMove(nx,ny);
+    });
+    g.dir = dirs[Math.floor(Math.random()*dirs.length)];
+    if(g.dir===0) g.y--; if(g.dir===1) g.x++; if(g.dir===2) g.y++; if(g.dir===3) g.x--;
+  });
+}
+
+function checkCollision(){
+  ghosts.forEach(g=>{
+    if(g.x===pac.x && g.y===pac.y){
+      if(powerActive){ g.x=9; g.y=10; score+=5; document.getElementById('score').textContent=score; }
+      else{ alert('Game Over! Score: '+score); document.location.reload(); }
+    }
+  });
+  if(powerActive){ powerTimer--; if(powerTimer<=0) powerActive=false; }
+}
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // draw map
+  for(let y=0;y<rows;y++){
+    for(let x=0;x<cols;x++){
+      if(map[y][x]===1){
+        ctx.fillStyle='blue';
+        ctx.fillRect(x*scale,y*scale,scale,scale);
+      }else if(map[y][x]===2){
+        ctx.fillStyle='white';
+        ctx.beginPath();
+        ctx.arc(x*scale+scale/2, y*scale+scale/2, scale/6,0,Math.PI*2);
+        ctx.fill();
+      }else if(map[y][x]===3){
+        ctx.fillStyle='orange';
+        ctx.beginPath();
+        ctx.arc(x*scale+scale/2, y*scale+scale/2, scale/4,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  // draw pac
+  ctx.fillStyle='yellow';
+  ctx.beginPath();
+  ctx.arc(pac.x*scale+scale/2, pac.y*scale+scale/2, scale/2-2,0,Math.PI*2);
+  ctx.fill();
+  // draw ghosts
+  ghosts.forEach(g=>{
+    ctx.fillStyle = powerActive ? 'cyan' : g.color;
+    ctx.beginPath();
+    ctx.arc(g.x*scale+scale/2,g.y*scale+scale/2, scale/2-2,0,Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function loop(){
+  movePac();
+  moveGhosts();
+  checkCollision();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
